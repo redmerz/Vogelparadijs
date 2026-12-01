@@ -1,130 +1,66 @@
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import './style.css';
 
-const mount = document.querySelector('#scene');
-const scene = new THREE.Scene();
-scene.background = new THREE.Color(0xb9d7e7);
-scene.fog = new THREE.Fog(0xb9d7e7, 18, 38);
-
-const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 100);
-camera.position.set(8, 8, 11);
-const renderer = new THREE.WebGLRenderer({antialias:true});
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-renderer.outputColorSpace = THREE.SRGBColorSpace;
-mount.appendChild(renderer.domElement);
-
-scene.add(new THREE.HemisphereLight(0xeaf7ff, 0x647b4e, 2.0));
-const sun = new THREE.DirectionalLight(0xfff0d7, 2.2);
-sun.position.set(-5, 10, 7); sun.castShadow = true; sun.shadow.mapSize.set(2048,2048);
-scene.add(sun);
-
-const mat = (color, roughness=.9) => new THREE.MeshStandardMaterial({color, roughness});
-const grassMat=mat(0x75a85e), soilMat=mat(0x8c704e), woodMat=mat(0x765039), leafMat=mat(0x397d42), leaf2=mat(0x5d9b4e);
-const ground = new THREE.Mesh(new THREE.PlaneGeometry(22,22), grassMat);
-ground.rotation.x=-Math.PI/2; ground.receiveShadow=true; scene.add(ground);
-const path = new THREE.Mesh(new THREE.BoxGeometry(2.2,.06,10), mat(0xbba987));
-path.position.set(0,.02,5); path.receiveShadow=true; scene.add(path);
-const fenceMat=mat(0xead8b5);
-for(let x=-8;x<=8;x+=1.2){const post=new THREE.Mesh(new THREE.BoxGeometry(.12,1.05,.12),woodMat);post.position.set(x,.52,-8);post.castShadow=true;scene.add(post)}
-for(const y of [.35,.75]){const rail=new THREE.Mesh(new THREE.BoxGeometry(16.2,.09,.09),fenceMat);rail.position.set(0,y,-8);scene.add(rail)}
-// distant hedge
-for(let x=-9;x<=9;x+=1.3){const h=new THREE.Mesh(new THREE.SphereGeometry(1.05,12,10),leafMat);h.scale.set(1.1,.8,.75);h.position.set(x,.65,-7.2);h.castShadow=true;scene.add(h)}
-
-const objects=[];
-const birds=[];
-let food=12, mode=null, selected=null;
-const raycaster=new THREE.Raycaster(), pointer=new THREE.Vector2();
-let dragging=false,lastX=0,lastY=0, cameraAngle=.65,cameraRadius=14,cameraHeight=8;
-const groundPlane=new THREE.Plane(new THREE.Vector3(0,1,0),0);
-
-function makeTree(x,z,scale=1){
- const g=new THREE.Group();
- const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.18*scale,.28*scale,2.1*scale,9),woodMat);trunk.position.y=1.05*scale;trunk.castShadow=true;g.add(trunk);
- for(let i=0;i<5;i++){const crown=new THREE.Mesh(new THREE.IcosahedronGeometry((.85+Math.random()*.22)*scale,2),i%2?leafMat:leaf2);crown.position.set((Math.random()-.5)*.8*scale,(2.25+Math.random()*.75)*scale,(Math.random()-.5)*.8*scale);crown.castShadow=true;g.add(crown)}
- g.position.set(x,0,z);scene.add(g);return g;
-}
-function makeShrub(x,z){
- const g=new THREE.Group();for(let i=0;i<5;i++){const s=new THREE.Mesh(new THREE.SphereGeometry(.48,12,10),i%2?leaf2:leafMat);s.position.set((Math.random()-.5)*.7,.42+Math.random()*.15,(Math.random()-.5)*.55);s.castShadow=true;g.add(s)}g.position.set(x,0,z);scene.add(g);return g;
-}
-function makeFlowers(x,z){
- const g=new THREE.Group();for(let i=0;i<9;i++){const a=i*2.4,xx=Math.cos(a)*(.2+Math.random()*.3),zz=Math.sin(a)*(.2+Math.random()*.3);const stem=new THREE.Mesh(new THREE.CylinderGeometry(.018,.025,.42,5),mat(0x397c39));stem.position.set(xx,.21,zz);g.add(stem);const bloom=new THREE.Mesh(new THREE.SphereGeometry(.13,8,7),mat([0xf2d34f,0xe58aab,0xffffff][i%3]));bloom.scale.set(1,.55,1);bloom.position.set(xx,.46,zz);g.add(bloom)}g.position.set(x,0,z);scene.add(g);return g;
-}
-function makeBath(x,z){
- const g=new THREE.Group();const stem=new THREE.Mesh(new THREE.CylinderGeometry(.09,.14,.55,12),woodMat);stem.position.y=.28;g.add(stem);const bowl=new THREE.Mesh(new THREE.CylinderGeometry(.62,.48,.16,24),mat(0x9caeb0));bowl.position.y=.58;g.add(bowl);const water=new THREE.Mesh(new THREE.CircleGeometry(.51,24),mat(0x64b9d1,.3));water.rotation.x=-Math.PI/2;water.position.y=.67;g.add(water);g.position.set(x,0,z);scene.add(g);return g;
-}
-function makeBox(x,z){
- const g=new THREE.Group();const body=new THREE.Mesh(new THREE.BoxGeometry(.62,.75,.55),mat(0xb58a5d));body.position.y=1.25;g.add(body);const roof=new THREE.Mesh(new THREE.ConeGeometry(.52,.38,4),mat(0x704b35));roof.rotation.y=Math.PI/4;roof.position.y=1.82;g.add(roof);const hole=new THREE.Mesh(new THREE.CircleGeometry(.11,16),mat(0x29251e));hole.position.set(0,1.32,.281);g.add(hole);const pole=new THREE.Mesh(new THREE.CylinderGeometry(.045,.06,1.15,8),woodMat);pole.position.y=.58;g.add(pole);g.position.set(x,0,z);scene.add(g);return g;
-}
-function makeFeeder(x,z){
- const g=new THREE.Group();const pole=new THREE.Mesh(new THREE.CylinderGeometry(.045,.06,1.6,8),woodMat);pole.position.y=.8;g.add(pole);const tray=new THREE.Mesh(new THREE.BoxGeometry(.8,.09,.55),woodMat);tray.position.y=1.55;g.add(tray);const roof=new THREE.Mesh(new THREE.ConeGeometry(.58,.36,4),mat(0x9c5c37));roof.rotation.y=Math.PI/4;roof.position.y=2.05;g.add(roof);g.position.set(x,0,z);scene.add(g);return g;
-}
-const makers={tree:makeTree,shrub:makeShrub,flowers:makeFlowers,bath:makeBath,box:makeBox,feeder:makeFeeder};
-const labels={tree:'Boom',shrub:'Struik',flowers:'Bloemen',bath:'Vogelbad',box:'Nestkast',feeder:'Voederplek'};
-function addObject(type,x,z,initial=false){
- const obj=makers[type](x,z);obj.userData={type,label:labels[type]};objects.push(obj);
- if(!initial) showNotice(`${labels[type]} geplaatst`);return obj;
-}
-addObject('tree',-5,-3,true);addObject('shrub',-3,-1,true);addObject('flowers',3,-2,true);addObject('feeder',4,1,true);addObject('bath',-2,3,true);
-
-const species=[
- {name:'Koolmees',emoji:'🐦',body:0x3877a0,belly:0xe5d36a,head:0x202a2d,beak:0x30302b,likes:['feeder','tree','shrub','box']},
- {name:'Roodborst',emoji:'🐤',body:0x806044,belly:0xc56b43,head:0x795b43,beak:0x382d25,likes:['shrub','flowers','bath']},
- {name:'Huismus',emoji:'🐦',body:0x987b58,belly:0xd9c8a4,head:0x866a4c,beak:0x36302a,likes:['shrub','feeder','box']},
- {name:'Vink',emoji:'🐦',body:0x9d6947,belly:0xd8c6a5,head:0x6d554b,beak:0x8d7554,likes:['tree','feeder','flowers']},
- {name:'Merel',emoji:'🐦',body:0x292b2c,belly:0x343434,head:0x202122,beak:0xe4b52f,likes:['shrub','flowers','bath']},
- {name:'Putter',emoji:'🐦',body:0xb8a66d,belly:0xe2d6ae,head:0x292323,beak:0xd4b33f,likes:['flowers','feeder','tree']}
+// Vogelparadijs 2.0 — naturalistic Dutch garden, free orbit camera.
+const $ = s => document.querySelector(s), mount = $('#scene');
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0xb9c9c0); scene.fog = new THREE.FogExp2(0xb9c9c0,.012);
+const camera = new THREE.PerspectiveCamera(42,1,.1,180);
+let yaw=.58,pitch=.43,radius=19; const target=new THREE.Vector3(0,1.2,0);
+function updateCamera(){camera.position.set(target.x+Math.sin(yaw)*Math.cos(pitch)*radius,target.y+Math.sin(pitch)*radius,target.z+Math.cos(yaw)*Math.cos(pitch)*radius);camera.lookAt(target)} updateCamera();
+const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.7));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.08;mount.appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xdce9ee,0x526047,1.45));
+const sun=new THREE.DirectionalLight(0xffe6c1,2.25);sun.position.set(-9,15,7);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-18;sun.shadow.camera.right=18;sun.shadow.camera.top=18;sun.shadow.camera.bottom=-18;sun.shadow.bias=-.00015;scene.add(sun);
+const mat=(c,r=.88,e={})=>new THREE.MeshStandardMaterial({color:c,roughness:r,...e});
+const bark=mat(0x59402d), leaves=[mat(0x344f31),mat(0x48643a),mat(0x5d7545),mat(0x6a8050)], stone=mat(0x898778), pathMat=mat(0x988d78), waterMat=new THREE.MeshPhysicalMaterial({color:0x719b9b,roughness:.16,metalness:.12,transparent:true,opacity:.83,clearcoat:1});
+function mesh(g,m,x=0,y=0,z=0,p=scene){const o=new THREE.Mesh(g,m);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;p.add(o);return o}
+mesh(new THREE.PlaneGeometry(34,30),mat(0x526e42),0,-.12,0).rotation.x=-Math.PI/2;
+mesh(new THREE.BoxGeometry(28,.25,22),mat(0x514333),0,-.28,0);
+mesh(new THREE.PlaneGeometry(25,19),mat(0x617c4d),0,.005,0).rotation.x=-Math.PI/2;
+// Thousands of small grass blades: instanced for performance on phones.
+const bladeGeo=new THREE.ConeGeometry(.035,.28,3);bladeGeo.translate(0,.14,0);const grass=new THREE.InstancedMesh(bladeGeo,mat(0x6e8651),5200),dummy=new THREE.Object3D();
+for(let i=0;i<5200;i++){dummy.position.set((Math.random()-.5)*24,.03,(Math.random()-.5)*18);let s=.45+Math.random()*.9;dummy.rotation.set(0,Math.random()*Math.PI,0);dummy.scale.set(s,s,s);dummy.updateMatrix();grass.setMatrixAt(i,dummy.matrix)}scene.add(grass);
+for(let i=0;i<15;i++){let p=mesh(new THREE.BoxGeometry(1.05,.10,.72),i%3===0?stone:pathMat,-.2,.04,7.2-i*.78);p.rotation.y=(Math.random()-.5)*.08}
+for(let x=-13;x<=13;x+=1.35)mesh(new THREE.BoxGeometry(.13,1.35,.14),mat(0x766047),x,.65,-10.2);
+for(let y of [.35,1])mesh(new THREE.BoxGeometry(27,.09,.11),mat(0x8c7657),0,y,-10.2);
+for(let x=-13;x<=13;x+=1){let h=mesh(new THREE.SphereGeometry(.9,10,8),leaves[Math.floor(Math.random()*4)],x,.65,-9.45);h.scale.set(1.1,.8,.75)}
+// Shed at the back of the garden.
+mesh(new THREE.BoxGeometry(3.1,2.4,2.5),mat(0x77664e),-8,1.2,-7.7);let roof=mesh(new THREE.ConeGeometry(2.2,.9,4),mat(0x4c4940),-8,2.85,-7.7);roof.rotation.y=Math.PI/4;roof.scale.set(1,1,.8);mesh(new THREE.BoxGeometry(.9,1.7,.08),mat(0x453c31),-8,.85,-6.42);
+function makeTree(x,z,scale=1){const g=new THREE.Group();g.position.set(x,0,z);scene.add(g);let trunk=mesh(new THREE.CylinderGeometry(.13*scale,.24*scale,3.2*scale,9),bark,0,1.6*scale,0,g);trunk.rotation.z=(Math.random()-.5)*.09;for(let b=0;b<5;b++){let br=mesh(new THREE.CylinderGeometry(.045*scale,.095*scale,1.4*scale,7),bark,(Math.random()-.5)*.7*scale,2.3*scale,(Math.random()-.5)*.6*scale,g);br.rotation.z=(Math.random()-.5)*1.1;br.rotation.x=(Math.random()-.5)*.7}let crown=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(.42*scale,1),leaves[0],95);for(let i=0;i<95;i++){let a=Math.random()*Math.PI*2,r=Math.random()*1.7*scale;dummy.position.set(Math.cos(a)*r,(3.4+Math.random()*2.2)*scale,Math.sin(a)*r);let s=(.55+Math.random()*.9)*scale;dummy.scale.set(s,s*(.7+Math.random()*.5),s);dummy.rotation.set(Math.random()*3,Math.random()*3,Math.random()*3);dummy.updateMatrix();crown.setMatrixAt(i,dummy.matrix);crown.setColorAt(i,new THREE.Color([0x3f5b36,0x526e3e,0x617b48,0x71834d][Math.floor(Math.random()*4)]))}g.add(crown);return g}
+function makeShrub(x,z){let g=new THREE.Group();g.position.set(x,0,z);scene.add(g);for(let i=0;i<18;i++){let s=.35+Math.random()*.25,b=mesh(new THREE.IcosahedronGeometry(s,1),leaves[Math.floor(Math.random()*4)],(Math.random()-.5)*1.25,.25+Math.random()*.45,(Math.random()-.5)*1.1,g);b.scale.y=.8+Math.random()*.5}return g}
+function makeFlowers(x,z){let g=new THREE.Group();g.position.set(x,0,z);scene.add(g);let colors=[0xd9c16b,0xe1d6b8,0xb86b63,0x9d9e69];for(let i=0;i<20;i++){let a=Math.random()*Math.PI*2,r=Math.random()*.8,xx=Math.cos(a)*r,zz=Math.sin(a)*r,h=.22+Math.random()*.35;mesh(new THREE.CylinderGeometry(.012,.018,h,5),mat(0x49623a),xx,h/2,zz,g);let f=mesh(new THREE.SphereGeometry(.095,8,7),mat(colors[i%4]),xx,h,zz,g);f.scale.set(1,.55,1);mesh(new THREE.SphereGeometry(.025,7,6),mat(0x59452b),xx,h+.01,zz,g)}return g}
+function makeBath(x,z){let g=new THREE.Group();g.position.set(x,0,z);scene.add(g);mesh(new THREE.CylinderGeometry(.09,.13,.68,12),mat(0x77796f),0,.34,0,g);mesh(new THREE.CylinderGeometry(.68,.53,.14,28),mat(0x85877e),0,.68,0,g);let w=mesh(new THREE.CircleGeometry(.55,28),waterMat,0,.76,0,g);w.rotation.x=-Math.PI/2;return g}
+function makeBox(x,z){let g=new THREE.Group();g.position.set(x,0,z);scene.add(g);mesh(new THREE.BoxGeometry(.46,.58,.43),mat(0x856b4b),0,1.45,0,g);let r=mesh(new THREE.ConeGeometry(.42,.28,4),mat(0x514638),0,1.88,0,g);r.rotation.y=Math.PI/4;mesh(new THREE.CylinderGeometry(.045,.06,1.15,8),bark,0,.58,0,g);mesh(new THREE.CircleGeometry(.085,16),mat(0x201e18),0,1.48,.22,g);return g}
+function makeFeeder(x,z){let g=new THREE.Group();g.position.set(x,0,z);scene.add(g);mesh(new THREE.CylinderGeometry(.04,.06,1.65,8),bark,0,.82,0,g);mesh(new THREE.BoxGeometry(.72,.09,.5),mat(0x866b4b),0,1.55,0,g);let r=mesh(new THREE.ConeGeometry(.54,.32,4),mat(0x4d5145),0,1.93,0,g);r.rotation.y=Math.PI/4;return g}
+const makers={tree:makeTree,shrub:makeShrub,flowers:makeFlowers,bath:makeBath,box:makeBox,feeder:makeFeeder},labels={tree:'Boom',shrub:'Struik',flowers:'Bloemen',bath:'Vogelbad',box:'Nestkast',feeder:'Voederplek'},objects=[];
+function addObject(type,x,z,initial=false){let o=makers[type](x,z);o.userData={type,label:labels[type]};objects.push(o);if(!initial)toast(`${labels[type]} toegevoegd`);return o}
+addObject('tree',-5.8,-3.3,true);addObject('tree',7.4,-5.2,true);addObject('shrub',-3.7,-1.7,true);addObject('shrub',4.4,-4.2,true);addObject('flowers',2.4,-1.6,true);addObject('feeder',4.8,1.4,true);addObject('bath',-2.7,3.4,true);addObject('box',-6.1,-2.5,true);
+for(let i=0;i<38;i++){let rock=mesh(new THREE.DodecahedronGeometry(.12+Math.random()*.18,0),mat(0x77776a),(Math.random()-.5)*21,.04,(Math.random()-.5)*15);rock.scale.y=.45}
+// CC0 European garden bird models, loaded from 3DAssets.dev.
+const defs=[
+ {name:'Koolmees',icon:'🐦',key:'blueTit',url:'https://cdn.3dassets.dev/assets/20608/v1/model.glb'},
+ {name:'Roodborst',icon:'🐤',key:'robin',url:'https://cdn.3dassets.dev/assets/20604/v1/model.glb'},
+ {name:'Huismus',icon:'🐦',key:'sparrow',url:'https://cdn.3dassets.dev/assets/20618/v1/model.glb'},
+ {name:'Putter',icon:'🐦',key:'goldfinch',url:'https://cdn.3dassets.dev/assets/20617/v1/model.glb'},
+ {name:'Merel',icon:'🐦',key:'blackbird',url:'https://cdn.3dassets.dev/assets/20616/v1/model.glb'},
+ {name:'Winterkoning',icon:'🐦',key:'wren',url:'https://cdn.3dassets.dev/assets/20623/v1/model.glb'}
 ];
-function createBird(s,index){
- const g=new THREE.Group();
- const body=new THREE.Mesh(new THREE.SphereGeometry(.34,18,14),mat(s.body));body.scale.set(1.25,.85,.85);body.position.y=.45;body.castShadow=true;g.add(body);
- const belly=new THREE.Mesh(new THREE.SphereGeometry(.27,16,12),mat(s.belly));belly.scale.set(1.0,.8,.5);belly.position.set(0,.37,.22);g.add(belly);
- const head=new THREE.Mesh(new THREE.SphereGeometry(.22,16,14),mat(s.head));head.position.set(.22,.72,-.02);head.castShadow=true;g.add(head);
- const beak=new THREE.Mesh(new THREE.ConeGeometry(.075,.2,8),mat(s.beak));beak.rotation.x=Math.PI/2;beak.rotation.z=-Math.PI/2;beak.position.set(.43,.69,.01);g.add(beak);
- const eyeMat=new THREE.MeshStandardMaterial({color:0x080a08});
- for(const side of [-1,1]){const eye=new THREE.Mesh(new THREE.SphereGeometry(.035,8,8),eyeMat);eye.position.set(.29,.77,side*.18);g.add(eye)}
- const wing=new THREE.Group();const wingMesh=new THREE.Mesh(new THREE.SphereGeometry(.2,12,10),mat(s.body));
- wingMesh.scale.set(.36,.09,.2);wingMesh.position.set(-.05,.53,.27);wingMesh.rotation.z=-.2;wing.add(wingMesh);g.add(wing);
- g.userData={wing,phase:Math.random()*6,home:new THREE.Vector3((Math.random()-.5)*7,0,(Math.random()-.5)*5),speed:.35+Math.random()*.25};
- g.position.copy(g.userData.home);g.position.y=.04;scene.add(g);return g;
-}
-const seen=new Set();
-function refreshBirdList(){
- const root=document.querySelector('#birds');root.innerHTML='';
- species.forEach(s=>{const found=seen.has(s.name);const row=document.createElement('div');row.className='bird-row';row.innerHTML=`<div class="bird-icon">${found?s.emoji:'❔'}</div><div class="bird-info"><div class="bird-name">${found?s.name:'Onbekende vogel'}</div><div class="bird-desc">${found?'Gezien in jouw tuin':'Nog niet gespot'}</div></div><div class="status">${found?'✓ ontdekt':'—'}</div>`;root.appendChild(row)});
-}
-refreshBirdList();
-function habitatScore(s){let score=0;for(const o of objects){if(s.likes.includes(o.userData.type))score+=({tree:2,shrub:2,flowers:1,bath:2,box:2,feeder:2}[o.userData.type]||1)}return score}
-function maybeSpawnBird(){
- if(birds.length>=5)return;
- const candidates=species.filter(s=>!seen.has(s.name)||Math.random()<.25).map(s=>({s,score:habitatScore(s)})).filter(x=>x.score>=2);
- if(!candidates.length)return;
- const pick=candidates[Math.floor(Math.random()*candidates.length)].s;
- const b=createBird(pick,birds.length);birds.push({mesh:b,species:pick,age:0,perch:Math.random()*8});seen.add(pick.name);refreshBirdList();showNotice(`${pick.name} is op bezoek!`);
-}
-function showNotice(message){const n=document.querySelector('#notice');n.textContent=message;n.classList.add('show');clearTimeout(showNotice.timer);showNotice.timer=setTimeout(()=>n.classList.remove('show'),2100)}
-function updateCamera(){camera.position.set(Math.sin(cameraAngle)*cameraRadius,cameraHeight,Math.cos(cameraAngle)*cameraRadius);camera.lookAt(0,0,0)}
-updateCamera();
-function resize(){const w=mount.clientWidth,h=mount.clientHeight;camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h)}
-new ResizeObserver(resize).observe(mount);resize();
-
-renderer.domElement.addEventListener('pointerdown',e=>{dragging=true;lastX=e.clientX;lastY=e.clientY;renderer.domElement.setPointerCapture(e.pointerId)});
-renderer.domElement.addEventListener('pointermove',e=>{if(!dragging)return;const dx=e.clientX-lastX,dy=e.clientY-lastY;lastX=e.clientX;lastY=e.clientY;cameraAngle-=dx*.006;cameraHeight=Math.max(4,Math.min(13,cameraHeight+dy*.025));updateCamera()});
-renderer.domElement.addEventListener('pointerup',e=>{dragging=false;const rect=renderer.domElement.getBoundingClientRect();pointer.x=((e.clientX-rect.left)/rect.width)*2-1;pointer.y=-((e.clientY-rect.top)/rect.height)*2+1;raycaster.setFromCamera(pointer,camera);const hit=new THREE.Vector3();if(!raycaster.ray.intersectPlane(groundPlane,hit))return;
- if(mode==='remove'){let nearest=null,dist=1.5;for(const o of objects){const d=o.position.distanceTo(new THREE.Vector3(hit.x,0,hit.z));if(d<dist){dist=d;nearest=o}}if(nearest){scene.remove(nearest);objects.splice(objects.indexOf(nearest),1);showNotice(`${nearest.userData.label} verwijderd`)}else showNotice('Tik dichter bij een tuinonderdeel');}
- else if(mode){if(Math.abs(hit.x)>8||Math.abs(hit.z)>7){showNotice('Kies een plek binnen de tuin');return}addObject(mode,hit.x,hit.z);mode=null;selected=null;updateModeUI()}
-});
-renderer.domElement.addEventListener('wheel',e=>{cameraRadius=Math.max(8,Math.min(22,cameraRadius+e.deltaY*.01));updateCamera()},{passive:true});
-
-function updateModeUI(){document.querySelectorAll('.build').forEach(b=>b.classList.toggle('active',b.dataset.item===mode));document.querySelector('#mode').textContent=mode?`Plaats nu: ${labels[mode]} — tik op het gras.`:mode==='remove'?'Tik op een onderdeel om het te verwijderen.':'Selecteer een tuinonderdeel.'}
-document.querySelectorAll('.build').forEach(b=>b.addEventListener('click',()=>{mode=b.dataset.item;updateModeUI()}));
-document.querySelector('#removeMode').addEventListener('click',()=>{mode='remove';updateModeUI();document.querySelector('#mode').textContent='Tik op een onderdeel om het te verwijderen.'});
-document.querySelector('#cancelMode').addEventListener('click',()=>{mode=null;updateModeUI()});
-document.querySelector('#feedBtn').addEventListener('click',()=>{if(food<=0){showNotice('Je voer is op!');return}food--;document.querySelector('#food').textContent=food;showNotice('Je strooit wat zaadjes. Vogels worden aangetrokken!');maybeSpawnBird();setTimeout(maybeSpawnBird,1800)});
-document.querySelector('#resetBtn').addEventListener('click',()=>{if(!confirm('Weet je zeker dat je de tuin opnieuw wilt beginnen?'))return;objects.splice(0).forEach(o=>scene.remove(o));birds.splice(0).forEach(b=>scene.remove(b.mesh));seen.clear();food=12;document.querySelector('#food').textContent=food;addObject('tree',-5,-3,true);addObject('shrub',-3,-1,true);addObject('flowers',3,-2,true);addObject('feeder',4,1,true);addObject('bath',-2,3,true);refreshBirdList();showNotice('Je tuin is vernieuwd')});
-
-const clock=new THREE.Clock();
-function animate(){requestAnimationFrame(animate);const t=clock.getElapsedTime();birds.forEach((b,i)=>{const m=b.mesh;m.userData.phase+=.025;m.position.x=b.mesh.userData.home.x+Math.sin(t*.55+i)*.65;m.position.z=b.mesh.userData.home.z+Math.cos(t*.42+i)*.5;m.position.y=.08+Math.abs(Math.sin(t*2+i))*.08;m.rotation.y=Math.sin(t*.5+i)*.3;m.userData.wing.rotation.x=Math.sin(t*9+i)*.5});renderer.render(scene,camera)}
-animate();
-setInterval(()=>{if(Math.random()<.7)maybeSpawnBird()},12000);
+const loader=new GLTFLoader(),cache=new Map(),birds=[],discovered=new Set();let food=12,currentTool='inspect',dragging=false,pointerDown=null,moved=false;
+const raycaster=new THREE.Raycaster(),pointer=new THREE.Vector2(),groundPlane=new THREE.Plane(new THREE.Vector3(0,1,0),0);
+function toast(msg){let e=$('#toast');e.textContent=msg;e.classList.add('show');clearTimeout(toast.timer);toast.timer=setTimeout(()=>e.classList.remove('show'),2300)}
+function setStatus(a,b){$('#statusTitle').textContent=a;$('#statusText').textContent=b}
+function updateCollection(){$('#collection').innerHTML=defs.map(s=>{let yes=discovered.has(s.name);return `<div class="bird-entry"><div class="bird-dot">${yes?s.icon:'?'}</div><span class="${yes?'':'unknown'}">${yes?s.name:'Nog niet gezien'}</span><small>${yes?'gezien':'—'}</small></div>`}).join('');$('#birdCount').textContent=birds.length}updateCollection();
+function loadBird(d){if(cache.has(d.key))return cache.get(d.key);let p=new Promise((resolve,reject)=>loader.load(d.url,g=>{let root=g.scene;root.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;if(o.material)o.material.roughness=Math.max(o.material.roughness??.7,.48)}});let box=new THREE.Box3().setFromObject(root),size=new THREE.Vector3();box.getSize(size);root.scale.setScalar(.31/Math.max(size.x,size.y,size.z));box=new THREE.Box3().setFromObject(root);root.position.y-=box.min.y;resolve(root)},undefined,reject));cache.set(d.key,p);return p}
+async function addBird(d,x,z){if(birds.length>=8)return;if(birds.some(b=>b.def.key===d.key)&&Math.random()<.65)return;try{let model=await loadBird(d),g=new THREE.Group();g.add(model);g.position.set(x,0,z);g.rotation.y=Math.random()*Math.PI*2;scene.add(g);birds.push({def:d,group:g,home:new THREE.Vector3(x,0,z),phase:Math.random()*6,hop:Math.random()*5});discovered.add(d.name);updateCollection();toast(`${d.name} is neergestreken`);setStatus(`${d.name} in de tuin`,'Blijf rustig kijken; misschien komt er nog een soort bij.')}catch(e){console.warn('Vogelmodel kon niet laden',d.name,e);toast('Een vogelmodel kon niet worden geladen. Probeer opnieuw.')}}
+function habitatScore(d){let t=objects.map(o=>o.userData.type),likes={blueTit:['tree','shrub','feeder','box'],robin:['shrub','flowers','bath'],sparrow:['shrub','feeder','box'],goldfinch:['flowers','feeder','tree'],blackbird:['shrub','flowers','bath','tree'],wren:['shrub','tree','flowers']}[d.key];return t.filter(x=>likes.includes(x)).length}
+function inviteBird(){let c=defs.filter(d=>habitatScore(d)>=2&&!birds.some(b=>b.def.key===d.key));if(!c.length){toast('Maak de tuin aantrekkelijker met struiken, bomen en water.');return}let d=c[Math.floor(Math.random()*c.length)];addBird(d,(Math.random()-.5)*8,(Math.random()-.5)*6)}
+$('#feedBtn').addEventListener('click',()=>{if(food<=0){toast('Je voer is op.');return}food--;$('#food').textContent=food;setStatus('Je hebt voer gestrooid','Kijk rustig toe vanaf een afstandje.');toast('Een handje zaadjes ligt klaar.');inviteBird()});
+setTimeout(()=>addBird(defs[1],1.2,1.1),1700);setTimeout(()=>addBird(defs[0],-1.6,-.2),3900);
+function resize(){let w=mount.clientWidth,h=mount.clientHeight;camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h)}new ResizeObserver(resize).observe(mount);resize();
+renderer.domElement.addEventListener('pointerdown',e=>{dragging=true;moved=false;pointerDown={x:e.clientX,y:e.clientY};renderer.domElement.setPointerCapture(e.pointerId)});
+renderer.domElement.addEventListener('pointermove',e=>{if(!dragging||!pointerDown)return;let dx=e.clientX-pointerDown.x,dy=e.clientY-pointerDown.y;if(Math.abs(dx)+Math.abs(dy)>4)moved=true;if(moved){yaw-=dx*.0045;pitch=Math.max(.12,Math.min(1.05,pitch+dy*.0035));pointerDown={x:e.clientX,y:e.clientY};updateCamera()}});
+renderer.domElement.addEventListener('pointerup',e=>{dragging=false;if(moved)return;let r=renderer.domElement.getBoundingClientRect();pointer.x=((e.clientX-r.left)/r.width)*2-1;pointer.y=-((e.clientY-r.top)/r.height)*2+1;raycaster.setFromCamera(pointer,camera);let hit=new THREE.Vector3();if(!raycaster.ray.intersectPlane(groundPlane,hit))return;if(currentTool==='inspect')return;if(currentTool==='remove'){let near=null,dist=1.4;for(let o of objects){let d=o.position.distanceTo(new THREE.Vector3(hit.x,0,hit.z));if(d<dist){dist=d;near=o}}if(near){scene.remove(near);objects.splice(objects.indexOf(near),1);toast(`${near.userData.label} verwijderd`)}else toast('Tik dichter bij een tuinonderdeel');return}if(Math.abs(hit.x)>11||Math.abs(hit.z)>8.5){toast('Kies een plek binnen de tuin');return}addObject(currentTool,hit.x,hit.z);currentTool='inspect';updateTools()});
+renderer.domElement.addEventListener('wheel',e=>{radius=Math.max(9,Math.min(31,radius+e.deltaY*.012));updateCamera()},{passive:true});let pinch=0;renderer.domElement.addEventListener('touchstart',e=>{if(e.touches.length===2)pinch=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY)},{passive:true});renderer.domElement.addEventListener('touchmove',e=>{if(e.touches.length===2){let d=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);radius=Math.max(9,Math.min(31,radius+(pinch-d)*.035));pinch=d;updateCamera()}},{passive:true});
+function updateTools(){document.querySelectorAll('.tool').forEach(b=>b.classList.toggle('active',b.dataset.tool===currentTool));let h={inspect:'Sleep om rond te kijken. Scroll of knijp om te zoomen.',tree:'Tik in de tuin om een boom te planten.',shrub:'Tik in de tuin om een struik te planten.',flowers:'Tik in de tuin om bloemen te planten.',bath:'Tik in de tuin om een vogelbad te plaatsen.',box:'Tik in de tuin om een nestkast te plaatsen.',feeder:'Tik in de tuin om een voederplek te plaatsen.',remove:'Tik op een tuinonderdeel om het weg te halen.'};$('#toolHint').textContent=h[currentTool]}
+document.querySelectorAll('.tool').forEach(b=>b.addEventListener('click',()=>{currentTool=b.dataset.tool;updateTools()}));$('#resetBtn').addEventListener('click',()=>toast('Tuin herstellen volgt in een volgende update.'));
+const clock=new THREE.Clock();function animate(){requestAnimationFrame(animate);let t=clock.getElapsedTime();birds.forEach((b,i)=>{b.phase+=.012;b.group.position.x=b.home.x+Math.sin(t*.38+i)*.16;b.group.position.z=b.home.z+Math.cos(t*.31+i)*.14;b.group.position.y=Math.abs(Math.sin(t*1.7+b.hop))*.035;b.group.rotation.y+=Math.sin(t*.25+i)*.0008});grass.rotation.y=Math.sin(t*.12)*.002;renderer.render(scene,camera)}animate();setTimeout(()=>$('#loading').classList.add('done'),1200);
