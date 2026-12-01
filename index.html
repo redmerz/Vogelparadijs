@@ -1,36 +1,56 @@
-8<!doctype html>
+<!doctype html>
 <html lang="nl">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <meta name="theme-color" content="#193b2b">
-  <meta name="description" content="Verzorg je eigen vogelparadijs en ontdek tuinvogels.">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#eaf3e4" />
   <title>Vogelparadijs</title>
 </head>
 <body>
   <div id="app">
     <header class="topbar">
-      <div><div class="eyebrow">JOUW EIGEN TUIN</div><h1>Vogelparadijs</h1></div>
-      <div class="food-pill">🌻 <span id="food-count">8</span> voer</div>
+      <div>
+        <div class="eyebrow">JOUW EIGEN ACHTERTUIN</div>
+        <h1>Vogelparadijs</h1>
+      </div>
+      <div class="food-pill">🌻 <span id="food">12</span> porties voer</div>
     </header>
     <main>
       <section class="scene-wrap">
-        <div id="scene" aria-label="3D vogelvriendelijke tuin"></div>
-        <div class="scene-hint">Sleep om rond te kijken · tik op een vogel om hem te ontdekken</div>
-        <div class="weather-pill">☀️ Zonnige ochtend</div>
+        <div id="scene"></div>
+        <div class="scene-tip">Tik op het gras om iets te plaatsen · sleep om rond te kijken</div>
+        <div id="notice" class="notice">Welkom in je tuin!</div>
       </section>
-      <section class="dashboard">
-        <div class="welcome">
-          <div><div class="eyebrow">DE TUIN LEEFT</div><h2>Wie komt er op bezoek?</h2></div>
-          <div class="bird-total"><strong id="bird-count">0</strong><span>soorten ontdekt</span></div>
-        </div>
-        <button id="feed-button" class="feed-button">🌾 Strooi vogelvoer <span>−1 voer</span></button>
-        <p id="status" class="status">De tuin is rustig. Strooi wat voer om vogels te lokken.</p>
-        <div class="collection-heading"><h3>Ontdekte vogels</h3><span id="collection-count">0 / 6</span></div>
-        <div id="collection" class="collection"></div>
-      </section>
+      <aside class="panel">
+        <section>
+          <h2>🌿 Tuin aanpassen</h2>
+          <p class="muted">Kies een element en tik daarna op een plek in de tuin.</p>
+          <div class="build-grid">
+            <button class="build" data-item="tree">🌳<span>Boom</span></button>
+            <button class="build" data-item="shrub">🌱<span>Struik</span></button>
+            <button class="build" data-item="flowers">🌼<span>Bloemen</span></button>
+            <button class="build" data-item="bath">💧<span>Vogelbad</span></button>
+            <button class="build" data-item="box">🏠<span> nestkast</span></button>
+            <button class="build" data-item="feeder">🌻<span>Voederplek</span></button>
+          </div>
+          <div class="action-row">
+            <button id="removeMode" class="secondary">🧹 Verwijderen</button>
+            <button id="cancelMode" class="secondary">Annuleren</button>
+          </div>
+          <div id="mode" class="mode">Selecteer een tuinonderdeel.</div>
+        </section>
+        <section class="collection">
+          <h2>🐦 Bezoekers</h2>
+          <p class="muted">Vogels komen af op voedsel en een passende leefomgeving.</p>
+          <div id="birds"></div>
+        </section>
+        <section class="bottom-actions">
+          <button id="feedBtn" class="primary">🌻 Strooi voer</button>
+          <button id="resetBtn" class="secondary">↻ Nieuwe tuin</button>
+        </section>
+      </aside>
     </main>
-    <div id="toast" class="toast" role="status"></div>
+    <footer>Tip: struiken geven beschutting, bloemen trekken insecten en een vogelbad biedt drink- en badwater.</footer>
   </div>
   <script type="module" src="/main.js"></script>
 </body>

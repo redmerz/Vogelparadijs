@@ -1,26 +1,44 @@
 @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Nunito:wght@700;800;900&display=swap');
-:root{font-family:'DM Sans',sans-serif;color:#203629;background:#f3f5ed;font-synthesis:none}
-*{box-sizing:border-box}body{margin:0;min-width:320px}button{font:inherit}
-#app{max-width:1180px;margin:0 auto;padding:0 18px 34px}
-.topbar{height:82px;display:flex;align-items:center;justify-content:space-between}
-.eyebrow{font-size:10px;font-weight:800;letter-spacing:1.8px;color:#729078}
-h1{font:900 25px Nunito,sans-serif;margin:0;color:#1c3c2a}h2{font:900 22px Nunito,sans-serif;margin:3px 0 0;color:#1e3929}
-.food-pill,.weather-pill{background:#fff;border:1px solid #e5e9dd;border-radius:30px;padding:10px 15px;font-weight:800;box-shadow:0 3px 12px #2036290c}
-.scene-wrap{position:relative;height:min(59vw,510px);min-height:320px;border-radius:22px;overflow:hidden;background:#b9d8c0;box-shadow:0 10px 30px #213c2918}
-#scene{position:absolute;inset:0}#scene canvas{display:block;width:100%;height:100%;touch-action:none}
-.scene-hint{position:absolute;bottom:14px;left:16px;background:#ffffffdf;padding:8px 12px;border-radius:20px;font-size:11px;font-weight:700;color:#425a48;pointer-events:none}
-.weather-pill{position:absolute;right:14px;top:14px;font-size:12px;padding:8px 12px;pointer-events:none}
-.dashboard{padding:24px 2px 0}.welcome{display:flex;justify-content:space-between;align-items:center}
-.bird-total{text-align:right;display:flex;flex-direction:column}.bird-total strong{font:900 26px Nunito;color:#3b7549}.bird-total span{font-size:11px;color:#718174}
-.feed-button{margin-top:19px;width:100%;border:0;border-radius:14px;background:#315f3d;color:#fff;padding:16px;font-weight:800;font-size:15px;box-shadow:0 5px 0 #23472d;cursor:pointer}
-.feed-button span{font-size:11px;font-weight:600;opacity:.8;margin-left:8px}.feed-button:active{transform:translateY(3px);box-shadow:0 2px 0 #23472d}.feed-button:disabled{opacity:.45;cursor:not-allowed}
-.status{font-size:12px;color:#738174;min-height:18px;margin:13px 2px 20px}
-.collection-heading{display:flex;align-items:center;justify-content:space-between;border-top:1px solid #e1e7dc;padding-top:17px}
-h3{font:800 16px Nunito;margin:0}.collection-heading span{font-size:11px;color:#819083;font-weight:700}
-.collection{display:grid;grid-template-columns:repeat(6,1fr);gap:9px;margin-top:12px}
-.species{background:#fff;border:1px solid #e6ebdf;border-radius:13px;padding:10px 5px;text-align:center;min-height:86px}
-.species .emoji{font-size:25px;display:block;filter:grayscale(1);opacity:.28}.species.found .emoji{filter:none;opacity:1}
-.species strong{display:block;font-size:10px;margin-top:5px;color:#4a5b4c}.species:not(.found) strong{color:#aab3a7}
-.toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,20px);background:#1e3b2a;color:#fff;padding:11px 17px;border-radius:30px;font-size:13px;font-weight:700;opacity:0;transition:.25s;pointer-events:none;white-space:nowrap;z-index:5}.toast.show{opacity:1;transform:translate(-50%,0)}
-@media(min-width:760px){#app{padding-left:28px;padding-right:28px}.dashboard{max-width:760px;margin:0 auto}.topbar{height:94px}.collection{gap:13px}}
-@media(max-width:520px){#app{padding:0 12px 25px}.topbar{height:72px}h1{font-size:22px}.scene-wrap{height:60vh;min-height:350px;max-height:490px;border-radius:17px}.collection{grid-template-columns:repeat(3,1fr)}.species{min-height:78px}.scene-hint{font-size:10px;max-width:75%}}
+:root{font-family:'DM Sans',sans-serif;color:#20352a;background:#edf3e9;font-synthesis:none}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:linear-gradient(145deg,#edf4e9,#dce9d8)}
+#app{max-width:1440px;margin:auto;padding:20px}
+.topbar{display:flex;align-items:center;justify-content:space-between;margin:0 0 16px}
+.eyebrow{font-size:10px;font-weight:800;letter-spacing:2px;color:#65836b}
+h1{font:900 32px 'Nunito',sans-serif;margin:0;color:#254c35}
+h2{font:800 17px 'Nunito',sans-serif;margin:0 0 7px;color:#284a36}
+.food-pill{background:#fff;border:1px solid #d8e5d6;border-radius:30px;padding:10px 15px;font-weight:800;box-shadow:0 4px 16px #284a3610}
+main{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:16px;align-items:stretch}
+.scene-wrap{position:relative;min-height:570px;height:calc(100vh - 190px);max-height:850px;overflow:hidden;border-radius:22px;background:#a8c9a0;box-shadow:0 14px 40px #24452a22}
+#scene{position:absolute;inset:0}
+#scene canvas{display:block;width:100%;height:100%}
+.scene-tip{position:absolute;left:14px;bottom:14px;background:#ffffffdf;padding:9px 13px;border-radius:20px;font-size:12px;color:#395744;pointer-events:none}
+.notice{position:absolute;top:14px;left:50%;transform:translateX(-50%);background:#244b36;color:white;padding:9px 15px;border-radius:20px;font-size:12px;font-weight:700;opacity:0;transition:opacity .25s;pointer-events:none;white-space:nowrap}
+.notice.show{opacity:1}
+.panel{background:#fff;border:1px solid #dce8d9;border-radius:22px;padding:19px;box-shadow:0 14px 40px #24452a12;display:flex;flex-direction:column;gap:18px}
+.panel section+section{border-top:1px solid #edf1eb;padding-top:16px}
+.muted{font-size:12px;line-height:1.45;color:#75877a;margin:0 0 12px}
+.build-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+button{font:700 12px 'DM Sans',sans-serif;border:0;cursor:pointer;transition:transform .12s,background .12s}
+button:active{transform:scale(.97)}
+.build{display:flex;flex-direction:column;align-items:center;gap:5px;padding:11px 4px;background:#f1f6ef;border:1px solid #e1ebdf;border-radius:12px;color:#355640;font-size:21px}
+.build span{font-size:11px}
+.build.active{background:#dcefd8;border:2px solid #67986c;padding:10px 3px}
+.action-row{display:flex;gap:7px;margin-top:9px}
+.secondary,.primary{border-radius:11px;padding:10px 12px}
+.secondary{background:#f1f4ef;color:#536c58;border:1px solid #e2e9df}
+.action-row button{flex:1}
+.mode{font-size:11px;color:#6d856f;margin-top:9px;min-height:16px}
+.collection{flex:1}
+.bird-row{display:flex;align-items:center;gap:9px;padding:8px 0;border-bottom:1px solid #f0f3ef}
+.bird-icon{width:34px;height:34px;border-radius:11px;background:#f1f6ef;display:grid;place-items:center;font-size:19px}
+.bird-info{flex:1;min-width:0}
+.bird-name{font-weight:800;font-size:12px}
+.bird-desc{font-size:10px;color:#87968a;margin-top:2px}
+.status{font-size:10px;color:#7e927f}
+.bottom-actions{display:flex;gap:8px}
+.primary{flex:1;background:#2f7048;color:#fff;padding:13px}
+.bottom-actions .secondary{padding:13px 10px}
+footer{text-align:center;color:#718675;font-size:11px;padding:13px 4px}
+@media(max-width:850px){#app{padding:12px}main{grid-template-columns:1fr}.scene-wrap{height:55vh;min-height:360px}.panel{gap:14px}.collection{display:block}footer{line-height:1.5}}
+@media(max-width:420px){h1{font-size:27px}.food-pill{font-size:12px;padding:8px 11px}.scene-wrap{height:48vh;min-height:330px}}
